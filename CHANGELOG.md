@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow [Semantic Versioning](https://semver.org/).
 
-## [1.3.0] - 2026-11-28
+## [1.3.0] - 2026-11-30
 
 Stick Note is now a native program: one small file, with no Node.js inside. This release also fixes a window losing its connection to the server and records the project's new address.
 
