@@ -12,9 +12,12 @@ import { imgUrl } from './api.js';
 import { placeAt } from './noteview.js';
 import { toPngBlob } from './image.js';
 import { createZoneInteractions } from './zoneinteractions.js';
+import { createRichEditor } from './richeditor.js';
+import { sameRuns } from './richtext.js';
 import { t } from './i18n.js';
 
 const DRAG_THRESHOLD = 4; // px: moving less than this still counts as a click, so clicking a link never drags by accident
+const DOUBLE_TAP_MS = 380; // two clicks closer together than this are a double click
 
 export function createInteractions({ board, world, view, layer, zoneLayer, ui }) {
   const { state } = store;
@@ -27,6 +30,7 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
   let suppressClickUntil = 0;
   let lastTap = { t: 0, x: 0, y: 0, key: '' };
   let capture = null;
+  let concealTimer = 0;
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const selected = () => [...selection];
@@ -64,7 +68,12 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
       zi.endLabelEdit();
       zoneLayer.setSelected(null);
     }
-    for (const id of selection) if (!next.has(id)) layer.get(id)?.classList.remove('sel');
+    const dropped = [];
+    for (const id of selection) {
+      if (next.has(id)) continue;
+      dropped.push(id);
+      layer.get(id)?.classList.remove('sel');
+    }
     for (const id of next) {
       const el = layer.get(id);
       if (!el) continue;
@@ -76,6 +85,23 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
     }
     selection.clear();
     next.forEach((id) => selection.add(id));
+    // A note in a private zone that was opened by a click is only open while it is selected: leave it and it is
+    // covered again (a click elsewhere, Esc, another note...).
+    if (dropped.length) zoneLayer.concealNotes(dropped);
+  }
+
+  // A second plain click on a note that is open inside a private zone covers it again. It waits one double-click
+  // window first, so that double-clicking such a note to edit it never makes it flicker.
+  const cancelConceal = () => {
+    clearTimeout(concealTimer);
+    concealTimer = 0;
+  };
+  function scheduleConceal(id) {
+    cancelConceal();
+    concealTimer = setTimeout(() => {
+      concealTimer = 0;
+      if (editing?.id !== id) zoneLayer.concealNotes([id]);
+    }, DOUBLE_TAP_MS);
   }
 
   store.on('notes', (d) => {
@@ -100,7 +126,7 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
 
   function isDoubleTap(e, key) {
     const now = performance.now();
-    const dbl = key === lastTap.key && now - lastTap.t < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24;
+    const dbl = key === lastTap.key && now - lastTap.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24;
     lastTap = dbl ? { t: 0, x: 0, y: 0, key: '' } : { t: now, x: e.clientX, y: e.clientY, key };
     return dbl;
   }
@@ -112,59 +138,46 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
     const el = layer.get(id);
     if (!n || !el) return;
     if (editing && editing.id === id) {
-      editing.ta.focus({ preventScroll: true });
+      editing.ed.el.focus({ preventScroll: true });
       return;
     }
     endEdit();
+    cancelConceal();
     setSelection([id]);
     zoneLayer.revealNote(id); // writing in a note inside a private zone shows it
 
-    const ta = document.createElement('textarea');
-    ta.className = 'editor';
-    ta.value = n.t || '';
-    ta.rows = 1;
-    ta.placeholder = n.k === 'image' ? t('edit.placeholder.image') : t('edit.placeholder.text');
-    ta.setAttribute('aria-label', n.k === 'image' ? t('edit.label.image') : t('edit.label.text'));
-    const fit = () => {
-      ta.style.height = '0px';
-      ta.style.height = `${ta.scrollHeight}px`;
-    };
-    ta.addEventListener('input', fit);
-    ta.addEventListener('keydown', (e) => {
-      if (e.isComposing) return; // mid-composition in an input method (Telex, VNI, Pinyin...): let it handle Esc/Enter
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        endEdit();
-      } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        endEdit();
-      }
+    // The text box is a small rich-text field (richeditor.js): bold, italic, underline and strikethrough show as you type.
+    const ed = createRichEditor({
+      text: n.t || '',
+      runs: n.f || [],
+      placeholder: n.k === 'image' ? t('edit.placeholder.image') : t('edit.placeholder.text'),
+      label: n.k === 'image' ? t('edit.label.image') : t('edit.label.text'),
+      onDone: endEdit,
     });
     // Clicking outside finishes editing. Ignored when the whole window loses focus (switching apps to copy a link).
-    ta.addEventListener('blur', () => {
+    ed.el.addEventListener('blur', () => {
       if (!document.hasFocus()) return;
       setTimeout(() => {
-        if (editing && editing.ta === ta && document.activeElement !== ta) endEdit();
+        if (editing && editing.ed === ed && document.activeElement !== ed.el) endEdit();
       }, 0);
     });
 
-    el.querySelector('.body').replaceChildren(ta);
+    el.querySelector('.body').replaceChildren(ed.el);
+    el.prepend(ed.bar); // the small bar of style buttons sits at the note's edge, like its toolbar
     el._text = null; // force the body to be redrawn when editing ends
     el.classList.add('editing');
-    editing = { id, ta, original: n.t || '', isNew };
-    fit();
-    ta.focus({ preventScroll: true });
-    ta.setSelectionRange(ta.value.length, ta.value.length);
+    editing = { id, ed, original: { t: n.t || '', f: n.f || [] }, isNew };
+    ed.focusEnd();
   }
 
   function endEdit() {
     if (!editing) return;
-    const { id, ta, original, isNew } = editing;
+    const { id, ed, original, isNew } = editing;
     editing = null;
+    const { t: text, f: runs } = ed.read(); // before the box is taken out of the note
+    ed.destroy();
     layer.get(id)?.classList.remove('editing');
     const n = state.notes.get(id);
-    const text = ta.value.replace(/\s+$/, '').replace(/^\n+/, '');
     if (n) {
       if (n.k === 'text' && text.trim() === '') {
         if (isNew) {
@@ -177,9 +190,9 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
           announceDeleted(1);
         }
         setSelection([]);
-      } else if (text !== original) {
+      } else if (text !== original.t || !sameRuns(runs, original.f)) {
         if (!isNew) store.checkpoint(); // a new note already got a checkpoint when it was created: one undo step covers both
-        store.updateNotes([id], { t: text });
+        store.updateNotes([id], { t: text, f: runs });
       }
     }
     layer.sync(id);
@@ -383,6 +396,8 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
     if (!note) return;
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     const targetEl = e.target;
+    cancelConceal(); // a press that follows a click on an open private note may be the second half of a double click
+    const openAtPress = zoneLayer.isOpenedNote(id); // asked before this press changes anything
 
     if (editing && editing.id !== id) endEdit();
     let collapseOnUp = false;
@@ -469,6 +484,8 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
           const current = state.notes.get(id);
           if (current && current.k === 'image' && targetEl.closest('.media')) ui.openLightbox(current);
           else startEdit(id);
+        } else if (openAtPress && !additive && !targetEl.closest('a')) {
+          scheduleConceal(id); // clicked again while open: cover it (unless this turns out to be a double click)
         }
       },
     };
@@ -551,8 +568,8 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
     const target = e.target;
     if (!target.closest('.color-wrap')) closePalettes();
     ui.closePopovers();
-    if (target.closest('textarea.editor') || target.closest('.zinput')) return; // typing text
-    if (target.closest('.tools') || target.closest('.lk-copy')) return; // buttons on a note handle themselves on click
+    if (target.closest('.editor') || target.closest('.zinput')) return; // typing text
+    if (target.closest('.tools') || target.closest('.fmtbar') || target.closest('.lk-copy')) return; // buttons on a note handle themselves on click
     if (target.closest('.zbar') || target.closest('.zlock')) return; // so do the buttons of a zone
 
     if (e.button === 1 || spaceDown) {
@@ -617,11 +634,12 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
   }, true);
 
   board.addEventListener('contextmenu', (e) => {
-    if (!e.target.closest('textarea')) e.preventDefault();
+    if (!e.target.closest('textarea, .editor')) e.preventDefault();
   });
-  // Block the browser's native drag and drop (images, links): we have our own.
+  // Block the browser's native drag and drop (images, links): we have our own. Moving selected text inside a text box stays.
   document.addEventListener('dragstart', (e) => {
-    if (!isTextField(e.target)) e.preventDefault();
+    const from = e.target instanceof Element ? e.target : e.target?.parentElement;
+    if (!isTextField(from) && !from?.closest('.editor')) e.preventDefault();
   });
 
   // ------------------------------------------------------------ buttons on a note
@@ -633,7 +651,7 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
   // Clicking a note must not leave focus on a link or button inside it: otherwise pressing Enter
   // afterwards would "click" that link again instead of editing the text. Cancel the default of mousedown (click still works).
   world.addEventListener('mousedown', (e) => {
-    if (!e.target.closest('textarea, .zinput')) e.preventDefault();
+    if (!e.target.closest('textarea, .zinput, .editor')) e.preventDefault();
   });
 
   world.addEventListener('click', (e) => {
@@ -679,7 +697,7 @@ export function createInteractions({ board, world, view, layer, zoneLayer, ui })
 
   // ------------------------------------------------------------ keyboard
 
-  const interactiveTarget = (el) => !!el?.closest?.('button, a, input, textarea, select');
+  const interactiveTarget = (el) => !!el?.closest?.('button, a, input, textarea, select, [contenteditable="true"]');
 
   window.addEventListener('keydown', (e) => {
     if (e.isComposing) return;

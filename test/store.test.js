@@ -255,3 +255,68 @@ test('a zone deleted in another window after my last edit stays deleted after th
   assert.equal(state.zones.size, 0);
   assert.deepEqual(ids(state.zonesTrash), [z.id]);
 });
+
+// ---------------------------------------------------------------- text styles (bold, italic...)
+
+test('a note keeps its text styles through a load and a save, and a note without styles has no `f` at all', async () => {
+  const board = {
+    notes: [
+      { id: 'n1', k: 'text', x: 0, y: 0, w: 220, t: 'hello world', f: [[0, 5, 1], [6, 11, 10]], mt: 1 },
+      { id: 'n2', k: 'text', x: 0, y: 0, w: 220, t: 'plain', mt: 1 },
+    ],
+    trash: [],
+  };
+  const state = await fresh(board);
+  assert.deepEqual(state.notes.get('n1').f, [[0, 5, 1], [6, 11, 10]]);
+  assert.ok(!('f' in state.notes.get('n2')));
+  const saved = store.serialize().notes;
+  assert.deepEqual(saved.find((n) => n.id === 'n1').f, [[0, 5, 1], [6, 11, 10]]);
+  assert.ok(!('f' in saved.find((n) => n.id === 'n2')), 'a note that was never styled is saved exactly as before styles existed');
+});
+
+test('normalizeNote drops styles that make no sense for the text and cuts those that run past it', () => {
+  assert.ok(!('f' in store.normalizeNote({ id: 'a', t: 'abc', f: 'junk' })));
+  assert.ok(!('f' in store.normalizeNote({ id: 'a', t: 'abc', f: [[5, 9, 1]] })), 'a range outside the text');
+  assert.ok(!('f' in store.normalizeNote({ id: 'a', t: '', f: [[0, 3, 1]] })), 'no text, nothing to style');
+  assert.deepEqual(store.normalizeNote({ id: 'a', t: 'abc', f: [[1, 99, 4]] }).f, [[1, 3, 4]]);
+  assert.ok(!('f' in store.normalizeNote({ id: 'a', t: 'abc' })));
+});
+
+test('changing the text without its styles makes the note plain, changing both keeps the styles', async () => {
+  const state = await fresh({ notes: [{ id: 'n1', k: 'text', x: 0, y: 0, w: 220, t: 'hello world', f: [[0, 5, 1]], mt: 1 }], trash: [] });
+  store.updateNotes(['n1'], { c: 'pink' });
+  assert.deepEqual(state.notes.get('n1').f, [[0, 5, 1]], 'other changes leave the styles alone');
+  store.updateNotes(['n1'], { t: 'hello world' });
+  assert.deepEqual(state.notes.get('n1').f, [[0, 5, 1]], 'the same text keeps them');
+  store.updateNotes(['n1'], { t: 'goodbye world', f: [[8, 13, 2]] });
+  assert.deepEqual(state.notes.get('n1').f, [[8, 13, 2]], 'a new text with its own styles');
+  store.updateNotes(['n1'], { t: 'something else' });
+  assert.ok(!('f' in state.notes.get('n1')), 'a new text that arrives without styles is plain: old positions would be wrong');
+  store.updateNotes(['n1'], { t: 'again', f: [[0, 2, 4]] });
+  store.updateNotes(['n1'], { f: [] });
+  assert.ok(!('f' in state.notes.get('n1')), 'an empty list removes the key');
+});
+
+test('undo and redo bring text styles back with the text', async () => {
+  const state = await fresh({ notes: [{ id: 'n1', k: 'text', x: 0, y: 0, w: 220, t: 'hello world', mt: 1 }], trash: [] });
+  store.checkpoint();
+  store.updateNotes(['n1'], { t: 'hello world', f: [[0, 5, 1]] });
+  assert.deepEqual(state.notes.get('n1').f, [[0, 5, 1]]);
+  assert.ok(store.undo());
+  assert.ok(!('f' in state.notes.get('n1')), 'undone: plain again');
+  assert.ok(store.redo());
+  assert.deepEqual(state.notes.get('n1').f, [[0, 5, 1]], 'redone: styled again');
+});
+
+test('the styles of a note are saved with it and survive a merge with another window as part of the note', async () => {
+  const state = await fresh({ notes: [{ id: 'n1', k: 'text', x: 0, y: 0, w: 220, t: 'abc def', mt: 1 }], trash: [] });
+  store.updateNotes(['n1'], { t: 'abc def', f: [[4, 7, 8]] });
+  const mine = state.notes.get('n1').mt;
+  const theirs = { id: 'n1', k: 'text', x: 0, y: 0, w: 220, t: 'abc def ghi', f: [[0, 3, 1]], ts: 1, mt: mine + 1000 };
+  conflictNext = { error: 'conflict', message: 'x', rev: 4, board: { notes: [theirs], trash: [], zones: [], zonesTrash: [] } };
+  await store.flush();
+  assert.equal(state.notes.get('n1').t, 'abc def ghi', 'the later edit wins as a whole');
+  assert.deepEqual(state.notes.get('n1').f, [[0, 3, 1]], 'with its own styles, never mixed with the other text');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(puts.at(-1).board.notes.find((n) => n.id === 'n1').f, [[0, 3, 1]]);
+});

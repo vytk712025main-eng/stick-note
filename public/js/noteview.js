@@ -2,6 +2,7 @@
 // mouse or keyboard events (interactions.js does that); it only keeps the DOM in step with the store.
 
 import { h, splitLinks, shortUrl, breakable } from './util.js';
+import { segments, stylesAt, wrapStyles } from './richtext.js';
 import { icon } from './icons.js';
 import { COLOR_KEYS, THUMB_MAX_W } from './constants.js';
 import { t } from './i18n.js';
@@ -30,22 +31,45 @@ function buildTools(n) {
   return h('div', { class: 'tools' }, kids);
 }
 
-// Plain text stays as it is; links become <a> with a copy button. No innerHTML, so any content is safe.
-export function renderText(container, text) {
+// Plain text stays as it is; links become <a> with a copy button; styled parts (bold, italic, underline,
+// strikethrough: `runs`, see richtext.js) are wrapped in <b>, <i>, <u>, <s>. No innerHTML, so any content is safe.
+export function renderText(container, text, runs = []) {
   const frag = document.createDocumentFragment();
+  let pos = 0; // where the token starts in `text` (the tokens, put together, are exactly the text)
   for (const tok of splitLinks(text)) {
+    const start = pos;
+    pos += tok.value.length;
     if (tok.type === 'text') {
-      frag.append(tok.value);
+      if (!runs.length) {
+        frag.append(tok.value);
+        continue;
+      }
+      for (const seg of segments(tok.value, runsWithin(runs, start, pos, start))) {
+        frag.append(wrapStyles(seg.styles, document.createTextNode(seg.text)));
+      }
       continue;
     }
+    // A link is never cut in two: it takes the style of its first character.
+    const shown = document.createTextNode(breakable(shortUrl(tok.value)));
     frag.append(
       h('span', { class: 'lk' },
-        h('a', { href: tok.href, target: '_blank', rel: 'noopener noreferrer', title: tok.href, draggable: 'false' }, breakable(shortUrl(tok.value))),
+        h('a', { href: tok.href, target: '_blank', rel: 'noopener noreferrer', title: tok.href, draggable: 'false' }, wrapStyles(stylesAt(runs, start), shown)),
         h('button', { type: 'button', class: 'lk-copy', dataset: { url: tok.href }, title: t('link.copy'), 'aria-label': t('link.copy') }, icon('copy', 12)),
       ),
     );
   }
   container.replaceChildren(frag);
+}
+
+// The part of a style list that falls between `from` and `to`, moved so that `origin` becomes 0.
+function runsWithin(runs, from, to, origin) {
+  const out = [];
+  for (const [start, end, styles] of runs) {
+    if (end <= from) continue;
+    if (start >= to) break;
+    out.push([Math.max(start, from) - origin, Math.min(end, to) - origin, styles]);
+  }
+  return out;
 }
 
 // A note's toolbar is only built when needed (hover or selection), and only a few are kept alive at once.
@@ -151,9 +175,10 @@ export function updateNote(el, n, { tilt = true } = {}) {
   if (n.k === 'image') updateMedia(el, n);
 
   // While editing, the body is the text box: do not overwrite it.
-  if (!el.classList.contains('editing') && el._text !== n.t) {
-    renderText(el.querySelector('.body'), n.t || '');
+  if (!el.classList.contains('editing') && (el._text !== n.t || el._runs !== n.f)) {
+    renderText(el.querySelector('.body'), n.t || '', n.f || []);
     el._text = n.t;
+    el._runs = n.f;
   }
 }
 
