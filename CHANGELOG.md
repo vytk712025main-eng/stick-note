@@ -3,6 +3,20 @@
 All notable changes to this project are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-01
+
+Bold, italic, underline and strikethrough in notes, plus two small improvements to zones.
+
+### Added
+
+- **Text styles.** While you edit a note, select some words and make them **bold**, *italic*, underlined or struck through: press `Ctrl+B`, `Ctrl+I`, `Ctrl+U` or `Ctrl+Shift+X`, or use the small bar that appears above the note. The styles show as you type. A note that you never style is saved exactly as before. In a styled note the text is still saved as typed (search and copy keep working on plain text) and the styled ranges go into one extra field, `f`; an older version simply shows that note as plain text.
+- **Resize a zone from any edge or corner.** The pointer turns into a resize arrow over the border of every zone and a drag resizes it at once, without selecting the zone first (the handles used to appear only after a click on the zone's name tab). A note lying on a border is still the thing you grab.
+
+### Changed
+
+- **A blurred note in a private zone covers itself again.** It opens when you click it and now closes again when you click it once more, press `Esc` or click anywhere else: it stays open only while it is selected. The lock on the zone's tab turns into an eye as soon as any note inside is open, and one click covers them all again. Before, covering a single opened note took two clicks (the lock to show everything, then the eye to hide everything).
+- The text box of a note is now a small rich-text field instead of a plain text area. Pasting into it is always plain text.
+
 ## [1.3.0] - 2026-11-30
 
 Stick Note is now a native program: one small file, with no Node.js inside. This release also fixes a window losing its connection to the server and records the project's new address.
@@ -83,6 +97,7 @@ The first release.
 - Automatic saving into the `data/` folder (JSON file and images), a backup every day, automatic recovery from a damaged file, merging when several windows are open, and unsaved notes kept in the window if the server stops unexpectedly.
 - Opens as its own app window with `start.bat`, a script that creates a desktop shortcut, and a background server that quits by itself when the window is closed.
 
+[1.4.0]: https://github.com/vytk712025main-eng/stick-note/releases/tag/v1.4.0
 [1.3.0]: https://github.com/vytk712025main-eng/stick-note/releases/tag/v1.3.0
 [1.2.0]: https://github.com/vytk712025main-eng/stick-note/releases/tag/v1.2.0
 [1.1.0]: https://github.com/vytk712025main-eng/stick-note/releases/tag/v1.1.0

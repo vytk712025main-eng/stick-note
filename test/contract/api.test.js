@@ -57,6 +57,21 @@ test('an empty board is saved and read back with non-ASCII text intact', async (
   } finally { await s.close(); }
 });
 
+test('text style ranges (`f`) and any other field the server does not know come back untouched, on the wire and on disk', async () => {
+  const s = await boot();
+  try {
+    const sent = {
+      id: 'k2', k: 'text', x: 1, y: 2, w: 220, c: 'blue', r: 0, z: 1, t: 'bold then italic', ts: 1, mt: 2,
+      f: [[0, 4, 1], [10, 16, 2]], futureField: { list: [1, 2.5, 'x'], flag: true },
+    };
+    assert.equal((await s.put(0, { notes: [sent], trash: [] })).status, 200);
+    const got = await s.get();
+    assert.equal(JSON.stringify(got.board.notes[0]), JSON.stringify(sent));
+    const onDisk = JSON.parse(fs.readFileSync(path.join(s.dir, 'board.json'), 'utf8'));
+    assert.equal(JSON.stringify(onDisk.notes[0]), JSON.stringify(sent));
+  } finally { await s.close(); }
+});
+
 test('a note comes back exactly as it was sent, with its keys in the same order', async () => {
   const s = await boot();
   try {

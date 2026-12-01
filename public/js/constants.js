@@ -22,7 +22,7 @@ export const ZONE_HOLD_MS = 400; // press and hold this long on the empty board,
 // The help dialog: each row `x` has the messages `x.k` (the keys or gesture) and `x.d` (what it does).
 export const HELP_SECTIONS = [
   { title: 'help.add.title', rows: ['help.add.tray', 'help.add.dbl', 'help.add.n', 'help.add.paste', 'help.add.drop'] },
-  { title: 'help.note.title', rows: ['help.note.edit', 'help.note.drag', 'help.note.resize', 'help.note.link', 'help.note.copy', 'help.note.pin', 'help.note.delete'] },
+  { title: 'help.note.title', rows: ['help.note.edit', 'help.note.style', 'help.note.drag', 'help.note.resize', 'help.note.link', 'help.note.copy', 'help.note.pin', 'help.note.delete'] },
   { title: 'help.zone.title', rows: ['help.zone.draw', 'help.zone.keys', 'help.zone.tray', 'help.zone.move', 'help.zone.kind', 'help.zone.private'] },
   { title: 'help.nav.title', rows: ['help.nav.drag', 'help.nav.zoom', 'help.nav.home', 'help.nav.fit', 'help.nav.search'] },
   { title: 'help.select.title', rows: ['help.select.area', 'help.select.add', 'help.select.all', 'help.select.undo'] },

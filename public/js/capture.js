@@ -168,7 +168,7 @@ export function createCapture({ board, view, layer, inter, ui, dockEl }) {
   // ------------------------------------------------------------ drag and drop from outside
 
   board.addEventListener('dragover', (e) => {
-    if (e.target.closest?.('textarea')) return;
+    if (e.target.closest?.('textarea, .editor')) return;
     const types = e.dataTransfer?.types || [];
     if (types.includes('Files') || types.includes('text/uri-list') || types.includes('text/plain')) {
       e.preventDefault();
@@ -181,7 +181,7 @@ export function createCapture({ board, view, layer, inter, ui, dockEl }) {
   });
   board.addEventListener('drop', (e) => {
     board.classList.remove('dropping');
-    if (e.target.closest?.('textarea')) return;
+    if (e.target.closest?.('textarea, .editor')) return;
     e.preventDefault();
     const dt = e.dataTransfer;
     const at = view.toWorld(e.clientX, e.clientY);

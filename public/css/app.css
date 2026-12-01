@@ -270,7 +270,8 @@ kbd {
 .note:hover .lk-copy, .lk-copy:focus-visible { opacity: 1; }
 .lk-copy:hover { background: rgba(35, 39, 51, 0.2); }
 
-/* The text box */
+/* The text box: a small rich-text field (richeditor.js). Bold, italic, underline and strikethrough are drawn by the
+   browser's own <b>, <i>, <u> and <s> / <strike>, here and in the finished note. */
 .editor {
   display: block;
   width: 100%;
@@ -279,8 +280,6 @@ kbd {
   padding: 0;
   border: 0;
   outline: 0;
-  resize: none;
-  overflow: hidden;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -292,7 +291,8 @@ kbd {
   -webkit-user-select: text;
   cursor: text;
 }
-.editor::placeholder { color: rgba(42, 45, 58, 0.5); }
+.editor:empty::before { content: attr(data-placeholder); color: rgba(42, 45, 58, 0.5); pointer-events: none; }
+.note .body u, .editor u { text-underline-offset: 2px; }
 
 /* The pin shown when a note is locked in place */
 .pin {
@@ -366,6 +366,34 @@ kbd {
 .note[data-flip-y] .tools::after { top: auto; bottom: 100%; }
 .note[data-flip-x] .tools { right: auto; left: -4px; }
 
+/* The small bar of style buttons shown while a note is being edited: same place as the note's toolbar, which it replaces */
+.fmtbar {
+  position: absolute;
+  right: -4px;
+  bottom: calc(100% + 8px);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--chrome-solid);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  font-size: 13px;
+  line-height: 1;
+  cursor: default;
+}
+.fmtbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
+.note[data-flip-y] .fmtbar { bottom: auto; top: calc(100% + 8px); }
+.note[data-flip-y] .fmtbar::after { top: auto; bottom: 100%; }
+.note[data-flip-x] .fmtbar { right: auto; left: -4px; }
+.fmt-glyph { font-size: 15px; font-weight: 700; line-height: 1; pointer-events: none; }
+.fmt-italic .fmt-glyph { font-style: italic; font-weight: 600; font-family: Georgia, "Times New Roman", serif; }
+.fmt-underline .fmt-glyph { text-decoration: underline; text-underline-offset: 2px; }
+.fmt-strike .fmt-glyph { text-decoration: line-through; font-weight: 600; }
+
 .tbtn {
   display: grid;
   place-items: center;
@@ -429,12 +457,13 @@ kbd {
 
 /* ------------------------------------------------------------------ zones */
 
-/* A zone is a labelled rectangle behind the notes. It lets the pointer through everywhere except its name tab and,
-   while selected, its handles and bar, so the board keeps behaving as if the zone were not there. The zone element
+/* A zone is a labelled rectangle behind the notes. It lets the pointer through everywhere except its name tab, its
+   thin resize handles along the border and, while selected, its bar, so the board keeps behaving as if the zone
+   were not there (a note lying on a border still wins over the handles of a zone that is not selected). The zone element
    has no stacking context of its own (no transform, no opacity): that is what lets the name tab rise above the notes
    while the rectangle stays below them. */
 
-#zones { position: absolute; left: 0; top: 0; --zk: 1; /* follows the zoom; zoneview.js sets it here and nowhere else */ }
+#zones { position: absolute; left: 0; top: 0; --zk: 1; --zh: 1; /* follow the zoom; zoneview.js sets them here and nowhere else */ }
 
 [data-kind="important"] { --zc: var(--z-important); }
 [data-kind="normal"] { --zc: var(--z-normal); }
@@ -569,9 +598,13 @@ kbd {
 .zsep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
 .zbar .tbtn[data-zact="del"]:hover { color: var(--danger); }
 
-/* Resize handles of the selected zone. Edges are invisible strips (the cursor tells), corners show a small grip.
-   They are only present while the zone is selected, so they never get in the way of the notes along its border. */
-.zh { --hs: calc(14px * var(--zk)); position: absolute; z-index: 1000000; pointer-events: auto; }
+/* Resize handles. Every zone has them: invisible strips along the edges (the cursor tells) and at the corners, about
+   14 screen pixels thick at any zoom. While a zone is not selected its handles lie below the notes (z-index 0, notes
+   start at 1), so a note that sits on a border is still the thing you grab. The selected zone's handles rise above
+   everything and its corners show a small grip. */
+.zh { --hs: calc(14px * var(--zh, 1)); position: absolute; z-index: 0; pointer-events: auto; }
+.zone.sel .zh { z-index: 1000000; }
+.zone.leaving .zh { pointer-events: none; }
 .zh-n, .zh-s { left: calc(var(--hs) * 0.65); right: calc(var(--hs) * 0.65); height: var(--hs); cursor: ns-resize; }
 .zh-n { top: calc(var(--hs) * -0.5); }
 .zh-s { bottom: calc(var(--hs) * -0.5); }
@@ -583,7 +616,7 @@ kbd {
 .zh-ne { right: calc(var(--hs) * -0.65); top: calc(var(--hs) * -0.65); cursor: nesw-resize; }
 .zh-se { right: calc(var(--hs) * -0.65); bottom: calc(var(--hs) * -0.65); cursor: nwse-resize; }
 .zh-sw { left: calc(var(--hs) * -0.65); bottom: calc(var(--hs) * -0.65); cursor: nesw-resize; }
-.zh-nw::after, .zh-ne::after, .zh-se::after, .zh-sw::after {
+.zone.sel .zh-nw::after, .zone.sel .zh-ne::after, .zone.sel .zh-se::after, .zone.sel .zh-sw::after {
   content: "";
   position: absolute;
   inset: 22%;
@@ -591,6 +624,8 @@ kbd {
   border-radius: 4px;
   background: var(--chrome-solid);
 }
+/* Pointing at a border of a zone that is not selected: its outline lights up, so the owner sees what will be grabbed. */
+.zone:not(.sel):has(.zh:hover) .zbox { border-color: var(--zc); }
 
 /* How a note looks because of the zone around it */
 .note.zfade { opacity: 0.5; }

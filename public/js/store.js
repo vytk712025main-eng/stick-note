@@ -15,6 +15,7 @@ import { mergeBoards } from './merge.js';
 import { uid, clamp, round } from './util.js';
 import { COLOR_KEYS, NOTE_W, MIN_W, MAX_W, TRASH_KEEP_DAYS } from './constants.js';
 import { normalizeZone } from './zones.js';
+import { normalizeRuns } from './richtext.js';
 
 const listeners = {};
 export function on(evt, fn) {
@@ -62,6 +63,9 @@ export function normalizeNote(raw) {
     ts: num(raw.ts, now),
     mt: num(raw.mt, num(raw.ts, now)),
   };
+  // Text styles (bold, italic...): the ranges in `f`, kept only when they make sense for the text (richtext.js).
+  const f = normalizeRuns(raw.f, n.t.length);
+  if (f.length) n.f = f;
   if (n.k === 'image') {
     n.img = typeof raw.img === 'string' ? raw.img : '';
     n.th = typeof raw.th === 'string' ? raw.th : '';
@@ -78,6 +82,7 @@ function compact(n) {
   if (!o.lock) delete o.lock;
   if (!o.h) delete o.h;
   if (!o.t) delete o.t;
+  if (!o.f?.length) delete o.f;
   o.x = round(o.x, 1);
   o.y = round(o.y, 1);
   o.w = round(o.w, 0);
@@ -354,8 +359,12 @@ export function updateNotes(ids, patch) {
   for (const id of ids) {
     const n = state.notes.get(id);
     if (!n) continue;
-    Object.assign(n, typeof patch === 'function' ? patch(n) : patch, { mt: now });
+    const before = n.t;
+    const changes = typeof patch === 'function' ? patch(n) : patch;
+    Object.assign(n, changes, { mt: now });
     if ('w' in n) n.w = clamp(n.w, MIN_W, MAX_W);
+    // Text styles belong to one exact text: a new text that arrives without its styles is plain text.
+    if (!n.f?.length || (n.t !== before && !('f' in changes))) delete n.f;
     changed.push(id);
   }
   if (changed.length) {

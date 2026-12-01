@@ -286,11 +286,15 @@ export function createZoneInteractions({ board, view, layer, zoneLayer, ui, tool
 
   // ------------------------------------------------------------ resizing
 
+  // Every zone has its handles, selected or not: grabbing the edge or corner of a zone that is not selected yet
+  // selects it and resizes it in one go.
   function beginResize(e, zoneEl, handle) {
     const id = zoneEl.dataset.id;
     const zone = state.zones.get(id);
     if (!zone) return;
     e.preventDefault();
+    if (labelEdit && labelEdit.id !== id) endLabelEdit();
+    select(id);
     const start = { x: e.clientX, y: e.clientY };
     const r0 = rectOf(zone);
     let rect = r0;

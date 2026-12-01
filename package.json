@@ -1,6 +1,6 @@
 {
   "name": "stick-note",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "license": "MIT",
   "author": "tranquocvy3107",
@@ -22,7 +22,7 @@
     "start": "cargo run --release --locked -- --open",
     "serve": "cargo run --locked -- --serve",
     "test": "node tools/run-tests.mjs",
-    "test:js": "node --test test/logic.test.js test/i18n.test.js test/store.test.js test/zones.test.js test/release-notes.test.js tools/package/package.test.mjs",
+    "test:js": "node --test test/logic.test.js test/i18n.test.js test/store.test.js test/zones.test.js test/richtext.test.js test/release-notes.test.js tools/package/package.test.mjs",
     "package:windows": "node tools/package/build-windows.mjs",
     "package:linux": "node tools/package/build-linux.mjs",
     "package:linux:wsl": "node tools/package/wsl.mjs all",

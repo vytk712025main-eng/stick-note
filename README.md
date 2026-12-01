@@ -19,7 +19,8 @@
 Stick Note is a private notes app with **one screen**: a big, endless whiteboard. Drag a paper slip onto it, type a thought or paste a link, and leave it there. No folders, no tags, no lists. **Where you put a note is how you find it again.**
 
 - **Quick.** Drag a slip, double-click anywhere, or press `Ctrl+V` to turn text, links and screenshots into notes.
-- **Zones.** When the board gets busy, draw a labelled area around some notes: *Important*, *Normal*, *Low priority* (its notes fade into the background) or *Private* (its notes are blurred until you click them). Nothing is ever moved or sorted for you.
+- **Zones.** When the board gets busy, draw a labelled area around some notes: *Important*, *Normal*, *Low priority* (its notes fade into the background) or *Private* (its notes are blurred until you click them, and blur again when you click them once more or click elsewhere). Nothing is ever moved or sorted for you.
+- **Plain, with a little style.** Select some words and make them **bold**, *italic*, underlined or struck through, like in any other app.
 - **Yours alone.** Everything stays on your computer. No account, no cloud, no tracking. Works offline.
 - **Safe.** Saves as you type, makes a backup every day, and keeps deleted notes in a trash for 60 days.
 - **Light.** Opens instantly and stays smooth (tested with 1,500+ notes). Available in English and Tiếng Việt.
@@ -72,6 +73,7 @@ If you keep running it from that folder, nothing changes: your notes stay in its
 | Paste fast | `Ctrl+V` turns text, a link or a screenshot into a note. |
 | Bring things in | Drop links, images, `.url` or `.txt` files onto the board. |
 | Edit | Double-click the note (or press `Enter`). `Esc` or a click outside finishes. |
+| Style some words | While editing, select them and press `Ctrl+B` (bold), `Ctrl+I` (italic), `Ctrl+U` (underline) or `Ctrl+Shift+X` (strikethrough), or use the small bar above the note. |
 | Reuse | Click a link to open it; the small button beside it copies it. `Ctrl+C` copies a whole note. Double-click an image to see it large. |
 | Move around | Drag the background, scroll, use the arrow keys, or hold `Space` and drag. |
 | Zoom | `Ctrl` + scroll, or the `+` / `-` buttons. |
@@ -79,7 +81,7 @@ If you keep running it from that folder, nothing changes: your notes stay in its
 | Search | `Ctrl+F` or `/`. Matching notes light up and nothing moves. Accents are ignored. |
 | Keep a note in place | Click its pin icon to lock its position. |
 | Draw a zone | Press and hold on an empty spot for half a second, then drag. (A quick drag still moves the board.) Or press `Z`, drag the dashed tile from the tray, or select some notes and press `G` to put a zone around them. |
-| Change a zone | Click its name tab: pick *Important*, *Normal* or *Low priority*, make it *Private*, or delete it. Drag the tab to move the zone together with the notes inside it (pinned notes stay), drag an edge or corner to resize, double-click the tab to rename. |
+| Change a zone | Click its name tab: pick *Important*, *Normal* or *Low priority*, make it *Private*, or delete it. Drag the tab to move the zone together with the notes inside it (pinned notes stay), drag any edge or corner to resize (no need to select the zone first), double-click the tab to rename. |
 | Delete | Press `Delete` or drag it onto the trash can. The trash keeps notes for 60 days. |
 | Undo | `Ctrl+Z` and `Ctrl+Y`. |
 | Select several | `Shift` + drag on the background, `Shift` + click, or `Ctrl+A`. |
