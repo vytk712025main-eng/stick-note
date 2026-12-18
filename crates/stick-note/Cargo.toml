@@ -37,7 +37,7 @@ form_urlencoded = "1"
 rust-embed = { version = "8", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Security",
   "Win32_Storage_FileSystem",
